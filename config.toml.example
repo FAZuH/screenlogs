@@ -1,0 +1,10 @@
+[storage]
+screenshot_path = ""
+log_path = ""
+
+[retention]
+keep_last =
+keep_daily =
+keep_weekly =
+keep_monthly =
+keep_yearly =

@@ -1,6 +1,7 @@
 /.mypy_cache/
 /.pytest_cache/
 /.ruff_cache/
+/config.toml
 
 # Python-generated files
 __pycache__/
