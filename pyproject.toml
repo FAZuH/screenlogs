@@ -1,0 +1,120 @@
+[project]
+name = "screenlogs"
+# On the release branches, this string will be automatically updated by the bots
+# Do not change this in the main branch!
+
+
+version = "0.1.0"
+
+
+description = "Periodically take a screenshot of your screen"
+readme = "README.md"
+authors = [
+    { name = "FAZuH", email = "mail@fazuh.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "loguru>=0.7.3",
+]
+
+[project.scripts]
+screenlogs = "screenlogs.__main__:main"
+
+[project.urls]
+Source = "https://github.com/FAZuH/screenlogs"
+Issues = "https://github.com/FAZuH/screenlogs/issues"
+Documentation = "https://github.com/FAZuH/screenlogs#readme"
+
+[build-system]
+requires = ["uv_build>=0.12.0,<0.13.0"]
+build-backend = "uv_build"
+
+# [tool.setuptools.packages.find]
+# where = ["src"]
+# include = [ 
+#     "screenlogs*",
+# ]
+
+# Common
+[dependency-groups]
+dev = [
+    "alembic>=1.14.0",
+    "black>=24.10.0",
+    "pytest>=8.3.3",
+    "isort>=5.13.2",
+    "ruff>=0.7.4",
+    "mypy>=1.13.0",
+]
+
+# [build-system]
+# requires = ["setuptools>=42"]
+# build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+addopts = "-ra -q"
+testpaths = [
+    "tests",
+]
+
+[tool.isort]
+profile = "google"
+line_length = 100
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unused_ignores = true
+warn_return_any = true
+exclude = [
+    "build",
+    "dist",
+    ".venv",
+]
+
+[tool.ruff]
+exclude = [
+    ".bzr",
+    ".direnv",
+    ".eggs",
+    ".git",
+    ".git-rewrite",
+    ".hg",
+    ".ipynb_checkpoints",
+    ".mypy_cache",
+    ".nox",
+    ".pants.d",
+    ".pyenv",
+    ".pytest_cache",
+    ".pytype",
+    ".ruff_cache",
+    ".svn",
+    ".tox",
+    ".venv",
+    ".vscode",
+    "__pypackages__",
+    "_build",
+    "buck-out",
+    "build",
+    "dist",
+    "node_modules",
+    "site-packages",
+    "venv",
+]
+line-length = 100
+indent-width = 4
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+ignore = ["E731"]
+fixable = ["ALL"]
+unfixable = []
+dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+docstring-code-format = false
+docstring-code-line-length = "dynamic"
