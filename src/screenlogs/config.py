@@ -33,11 +33,11 @@ class Config:
             conf = tomllib.load(f)
             self._toml_config = TomlConfig(
                 retention=RetentionConfig(**conf["retention"]),
-                storage=StorageConfig(**conf["storage"]),
+                screenshot=ScreenshotConfig(**conf["screenshot"]),
             )
 
         self.retention = self._toml_config.retention
-        self.storage = self._toml_config.storage
+        self.screenshot = self._toml_config.screenshot
 
     def write(self) -> None:
         with open(self.config_path, mode="wb") as f:
@@ -47,7 +47,13 @@ class Config:
 @dataclass
 class TomlConfig:
     retention: "RetentionConfig"
-    storage: "StorageConfig"
+    screenshot: "ScreenshotConfig"
+
+
+@dataclass
+class ScreenshotConfig:
+    capture_interval: int
+    output_dir: str
 
 
 @dataclass
@@ -57,9 +63,3 @@ class RetentionConfig:
     keep_weekly: int
     keep_monthly: int
     keep_yearly: int
-
-
-@dataclass
-class StorageConfig:
-    screenshot_path: str
-    log_path: str

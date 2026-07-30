@@ -9,7 +9,7 @@ import tomllib
 
 import pytest
 
-from screenlogs.config import RetentionConfig, StorageConfig, TomlConfig
+from screenlogs.config import RetentionConfig, ScreenshotConfig, TomlConfig
 
 
 # ── Dataclass unit tests ──────────────────────────────────────────────
@@ -35,56 +35,57 @@ class TestRetentionConfig:
         assert rc.keep_last == 0
 
 
-class TestStorageConfig:
+class TestScreenshotConfig:
     def test_fields(self):
-        sc = StorageConfig(screenshot_path="/tmp/screens", log_path="/tmp/logs")
+        sc = ScreenshotConfig(capture_interval=60, output_dir="/tmp/screens")
 
-        assert sc.screenshot_path == "/tmp/screens"
-        assert sc.log_path == "/tmp/logs"
+        assert sc.capture_interval == 60
+        assert sc.output_dir == "/tmp/screens"
 
-    def test_empty_paths(self):
-        sc = StorageConfig(screenshot_path="", log_path="")
+    def test_zero_interval(self):
+        sc = ScreenshotConfig(capture_interval=0, output_dir="")
 
-        assert sc.screenshot_path == ""
+        assert sc.capture_interval == 0
+        assert sc.output_dir == ""
 
 
 class TestTomlConfig:
-    def test_nests_retention_and_storage(self):
+    def test_nests_retention_and_screenshot(self):
         rc = RetentionConfig(
             keep_last=10, keep_daily=7, keep_weekly=4, keep_monthly=12, keep_yearly=3
         )
-        sc = StorageConfig(screenshot_path="/tmp/screens", log_path="/tmp/logs")
-        tc = TomlConfig(retention=rc, storage=sc)
+        sc = ScreenshotConfig(capture_interval=60, output_dir="/tmp/screens")
+        tc = TomlConfig(retention=rc, screenshot=sc)
 
         assert tc.retention is rc
-        assert tc.storage is sc
+        assert tc.screenshot is sc
 
     def test_asdict_roundtrip(self):
         rc = RetentionConfig(
             keep_last=10, keep_daily=7, keep_weekly=4, keep_monthly=12, keep_yearly=3
         )
-        sc = StorageConfig(screenshot_path="/tmp/screens", log_path="/tmp/logs")
-        tc = TomlConfig(retention=rc, storage=sc)
+        sc = ScreenshotConfig(capture_interval=60, output_dir="/tmp/screens")
+        tc = TomlConfig(retention=rc, screenshot=sc)
 
         d = asdict(tc)
         restored = TomlConfig(
             retention=RetentionConfig(**d["retention"]),
-            storage=StorageConfig(**d["storage"]),
+            screenshot=ScreenshotConfig(**d["screenshot"]),
         )
 
         assert restored.retention.keep_last == 10
-        assert restored.storage.log_path == "/tmp/logs"
+        assert restored.screenshot.capture_interval == 60
 
 
 # ── Config integration tests (filesystem) ────────────────────────────
 
 
 class TestConfigLoad:
-    def test_loads_retention_and_storage(self, config):
+    def test_loads_retention_and_screenshot(self, config):
         assert config.retention.keep_daily == 7
         assert config.retention.keep_weekly == 4
-        assert config.storage.screenshot_path == "/tmp/screens"
-        assert config.storage.log_path == "/tmp/logs"
+        assert config.screenshot.capture_interval == 60
+        assert config.screenshot.output_dir == "/tmp/screens"
 
     def test_platform_and_paths_are_set(self, config):
         assert config.platform is not None
@@ -124,13 +125,13 @@ class TestConfigLoad:
     ):
         import screenlogs.config as cfg
 
-        tmp_config_path.write_text('[storage]\nscreenshot_path = "/x"\nlog_path = "/y"\n')
+        tmp_config_path.write_text('[screenshot]\ncapture_interval = 60\noutput_dir = "/x"\n')
         monkeypatch.setattr(cfg, "CONFIG_PATH", tmp_config_path)
 
         with pytest.raises(KeyError, match="retention"):
             cfg.Config()
 
-    def test_missing_storage_section_raises_keyerror(
+    def test_missing_screenshot_section_raises_keyerror(
         self, reset_singleton, tmp_config_path, monkeypatch
     ):
         import screenlogs.config as cfg
@@ -145,31 +146,31 @@ class TestConfigLoad:
         )
         monkeypatch.setattr(cfg, "CONFIG_PATH", tmp_config_path)
 
-        with pytest.raises(KeyError, match="storage"):
+        with pytest.raises(KeyError, match="screenshot"):
             cfg.Config()
 
 
 class TestConfigWrite:
     def test_write_persists_to_disk(self, config, tmp_config_path):
         config._toml_config.retention.keep_last = 99
-        config._toml_config.storage.screenshot_path = "/new/path"
+        config._toml_config.screenshot.capture_interval = 300
 
         config.write()
 
         raw = tmp_config_path.read_text()
         assert "keep_last = 99" in raw
-        assert '/new/path"' in raw or "'/new/path'" in raw
+        assert "capture_interval = 300" in raw
 
     def test_write_roundtrip_through_config(self, reset_singleton, tmp_config_path):
         import screenlogs.config as cfg
 
         first = cfg.Config()
         first._toml_config.retention.keep_daily = 42
-        first._toml_config.storage.log_path = "/custom/log"
+        first._toml_config.screenshot.output_dir = "/custom/screens"
         first.write()
 
         cfg.Config._instance = None
         second = cfg.Config()
 
         assert second.retention.keep_daily == 42
-        assert second.storage.log_path == "/custom/log"
+        assert second.screenshot.output_dir == "/custom/screens"

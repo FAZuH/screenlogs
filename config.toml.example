@@ -1,6 +1,6 @@
-[storage]
-screenshot_path = ""
-log_path = ""
+[screenshot]
+capture_interval = 60
+output_dir = ""
 
 [retention]
 keep_last =

@@ -9,9 +9,9 @@ VALID_TOML = (
     "keep_monthly = 12\n"
     "keep_yearly = 3\n"
     "\n"
-    "[storage]\n"
-    'screenshot_path = "/tmp/screens"\n'
-    'log_path = "/tmp/logs"\n'
+    "[screenshot]\n"
+    "capture_interval = 60\n"
+    'output_dir = "/tmp/screens"\n'
 )
 
 
