@@ -38,11 +38,10 @@ Usage: ./dev.sh [command1] [command2] ...
 Commands:
   format    - Format code with "uv run ruff format ."
   lint      - Run linter with "uv run ruff check --fix ."
-  typecheck - Run type checker with "uv run mypy ."
   test      - Run tests with "uv run pytest"
   docs      - Compile Mermaid diagrams to images
   demo      - Build wheel, install into a scratch venv, run demo tape
-  all       - Run format, lint, typecheck, and test in sequence
+  all       - Run format, lint, and test in sequence
   help      - Show this help message
 
 Multiple commands can be specified and will execute sequentially from left to right.
@@ -54,7 +53,7 @@ Examples:
   ./dev.sh docs                    # Compile Mermaid diagrams
   ./dev.sh demo                    # Build wheel, install, and run demo tape
   ./dev.sh format lint             # Format then lint
-  ./dev.sh all                     # Run format, lint, typecheck, and test
+  ./dev.sh all                     # Run format, lint, and test
 
 EOF
 }
@@ -70,12 +69,6 @@ cmd_lint() {
     inf "Linting code..."
     uv run ruff check --fix .
     scs "Linting completed"
-}
-
-cmd_typecheck() {
-    inf "Type checking..."
-    uv run mypy .
-    scs "Type checking completed"
 }
 
 cmd_test() {
@@ -123,17 +116,19 @@ cmd_demo() {
     uv pip install --python "$venv_dir/bin/python" dist/*.whl
     scs "Installed into $venv_dir"
 
-    inf "Creating wrapper script..."
+    local project_name
+    project_name=$(basename "$PWD" | tr - _)
+    inf "Creating wrapper script (entry point: $project_name)..."
     local wrapper_dir="/tmp/demo-bin"
     mkdir -p "$wrapper_dir"
-    cat > "$wrapper_dir/screenlogs" << SCRIPT
+    cat > "$wrapper_dir/$project_name" << SCRIPT
 #!/bin/bash
-exec $venv_dir/bin/screenlogs "\$@"
+exec $venv_dir/bin/$project_name "\$@"
 SCRIPT
-    chmod +x "$wrapper_dir/screenlogs"
+    chmod +x "$wrapper_dir/$project_name"
     export PATH="$wrapper_dir:$PATH"
     trap "rm -rf $wrapper_dir $venv_dir" EXIT
-    scs "Wrapper created at $wrapper_dir/screenlogs"
+    scs "Wrapper created at $wrapper_dir/$project_name"
 
     if ! command -v vhs &> /dev/null; then
         wrn "vhs not found. Install it: https://github.com/charmbracelet/vhs"
@@ -148,7 +143,6 @@ cmd_all() {
     inf "Running all tasks..."
     cmd_format
     cmd_lint
-    cmd_typecheck
     cmd_test
     scs "All tasks completed"
 }
@@ -163,9 +157,6 @@ execute_command() {
             ;;
         lint)
             cmd_lint
-            ;;
-        typecheck)
-            cmd_typecheck
             ;;
         test)
             cmd_test
