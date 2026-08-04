@@ -1,4 +1,5 @@
 #!/bin/bash
+
 # Development helper script
 # Usage: ./dev.sh [command1] [command2] ...
 #   commands: format | lint | test | docs | demo | all | help
@@ -54,24 +55,24 @@ dev_desc() {
 
 cmd_format() {
     inf "Formatting code..."
-    uv run ruff format .
+    cargo +nightly fmt --all
     scs "Formatting completed"
 }
-dev_desc format "Format code with \"uv run ruff format .\""
+dev_desc format "Format code with \"cargo +nightly fmt --all\""
 
 cmd_lint() {
     inf "Linting code..."
-    uv run ruff check --fix .
+    cargo clippy --workspace --all-targets --all-features --no-deps --fix --allow-dirty
     scs "Linting completed"
 }
-dev_desc lint "Run linter with \"uv run ruff check --fix .\""
+dev_desc lint "Run linter with \"cargo clippy --workspace --all-targets --all-features --fix --allow-dirty\""
 
 cmd_test() {
     inf "Running tests..."
-    uv run pytest
+    cargo test --workspace --all-targets --all-features
     scs "Tests completed"
 }
-dev_desc test "Run tests with \"uv run pytest\""
+dev_desc test "Run tests with \"cargo test --workspace --all-targets --all-features\""
 
 cmd_docs() {
     inf "Compiling Mermaid diagrams..."
@@ -101,31 +102,21 @@ cmd_docs() {
 dev_desc docs "Compile Mermaid diagrams to images"
 
 cmd_demo() {
-    inf "Building wheel..."
-    rm -rf dist
-    uv build --wheel
-    scs "Wheel build completed"
+    inf "Building release binary..."
+    cargo build --release
+    scs "Release build completed"
 
-    inf "Creating scratch venv and installing wheel..."
-    local venv_dir="/tmp/demo-venv"
-    rm -rf "$venv_dir"
-    uv venv "$venv_dir" > /dev/null
-    uv pip install --python "$venv_dir/bin/python" dist/*.whl
-    scs "Installed into $venv_dir"
-
-    local project_name
-    project_name=$(basename "$PWD" | tr - _)
-    inf "Creating wrapper script (entry point: $project_name)..."
-    local wrapper_dir="/tmp/demo-bin"
+    inf "Creating wrapper script..."
+    local wrapper_dir="/tmp/tomo-demo-bin"
     mkdir -p "$wrapper_dir"
-    cat > "$wrapper_dir/$project_name" << SCRIPT
+    cat > "$wrapper_dir/tomo" << SCRIPT
 #!/bin/bash
-exec $venv_dir/bin/$project_name "\$@"
+exec $PWD/target/release/tomo --config-path /tmp/tomo-demo "\$@"
 SCRIPT
-    chmod +x "$wrapper_dir/$project_name"
+    chmod +x "$wrapper_dir/tomo"
     export PATH="$wrapper_dir:$PATH"
-    trap "rm -rf $wrapper_dir $venv_dir" EXIT
-    scs "Wrapper created at $wrapper_dir/$project_name"
+    trap "rm -rf $wrapper_dir" EXIT
+    scs "Wrapper created at $wrapper_dir/tomo"
 
     if ! command -v vhs &> /dev/null; then
         wrn "vhs not found. Install it: https://github.com/charmbracelet/vhs"
@@ -135,7 +126,7 @@ SCRIPT
     vhs scripts/demo.tape
     scs "Demo tape completed"
 }
-dev_desc demo "Build wheel, install into a scratch venv, run demo tape"
+dev_desc demo "Build release, alias, and run vhs demo tape"
 
 cmd_all() {
     inf "Running all tasks..."
@@ -189,7 +180,7 @@ Examples:
   ./dev.sh lint                    # Run linter
   ./dev.sh test                    # Run tests
   ./dev.sh docs                    # Compile Mermaid diagrams
-  ./dev.sh demo                    # Build wheel, install, and run demo tape
+  ./dev.sh demo                    # Build release, alias, and run demo tape
   ./dev.sh format lint             # Format then lint
   ./dev.sh all                     # Run format, lint, and test
 

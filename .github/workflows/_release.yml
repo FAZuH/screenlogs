@@ -1,15 +1,25 @@
-name: Release Python Package
+name: Release
 
 on:
   workflow_call:
     inputs:
-      package-name:
-        description: 'PyPI package name'
+      binary-name:
+        description: 'Binary name (e.g. tomo, lab-ops)'
         required: false
         type: string
         default: ''
-      publish-pypi:
-        description: 'Publish to PyPI'
+      platforms:
+        description: 'Build targets: multi (all 4) or linux (x64 only)'
+        required: false
+        type: string
+        default: 'multi'
+      build-binaries:
+        description: 'Whether to build and release binaries'
+        required: false
+        type: boolean
+        default: true
+      publish-crates:
+        description: 'Whether to publish to crates.io'
         required: false
         type: boolean
         default: false
@@ -20,9 +30,9 @@ on:
     secrets:
       PRIVATE_TOKEN:
         required: true
-      PYPI_TOKEN:
-        required: false
       DISCORD_RELEASE_WEBHOOK_URL:
+        required: false
+      CARGO_REGISTRY_TOKEN:
         required: false
 
 jobs:
@@ -76,59 +86,65 @@ jobs:
       version: ${{ needs.changelog.outputs.tag }}
 
   build:
-    name: Build Wheel
+    name: Build Binaries
     needs: [changelog, patch-version]
-    if: ${{ needs.changelog.outputs.skipped != 'true' }}
+    if: ${{ needs.changelog.outputs.skipped != 'true' && inputs.build-binaries }}
     uses: ./.github/workflows/build.yml
+    with:
+      cargo-build-args: '--release --all-features --all-targets'
+      upload-binary: true
+      release: true
+      require-patched-cargo: true
 
-  publish-pypi:
-    name: Publish to PyPI
+  publish-crates:
+    name: Publish to crates.io
     needs: [changelog, patch-version, build]
     if: |
-      always() &&
-      needs.changelog.outputs.skipped != 'true' &&
-      inputs.publish-pypi &&
+      always() && 
+      needs.changelog.outputs.skipped != 'true' && 
+      inputs.publish-crates && 
       needs.changelog.result == 'success' &&
-      needs.build.result == 'success'
+      (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-latest
     environment:
-      name: pypi
+      name: crates-io-production
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
+          fetch-depth: 0
 
-      - name: Download patched pyproject.toml
+      - name: Download patched Cargo.toml
         uses: actions/download-artifact@v4
         with:
-          name: patched-pyproject
+          name: patched-cargo-toml
           path: .
 
-      - name: Download wheel
-        uses: actions/download-artifact@v4
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+      
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
         with:
-          name: dist
-          path: dist
+          shared-key: "ci"
+          add-job-id-key: false
 
-      - name: Publish to PyPI
-        run: uv publish --token ${{ secrets.PYPI_TOKEN }}
+      - name: Publish to crates.io
+        uses: katyo/publish-crates@v2
+        with:
+          registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          args: --allow-dirty
+          packages: ${{ needs.patch-version.outputs.packages }}
 
   publish-changelog:
     name: Publish Changelog Commit
-    needs: [changelog, build, publish-pypi]
+    needs: [changelog, build, publish-crates]
     if: |
-      always() &&
-      needs.changelog.outputs.skipped != 'true' &&
+      always() && 
+      needs.changelog.outputs.skipped != 'true' && 
       needs.changelog.result == 'success' &&
       (needs.build.result == 'success' || needs.build.result == 'skipped') &&
-      (needs.publish-pypi.result == 'success' || needs.publish-pypi.result == 'skipped')
+      (needs.publish-crates.result == 'success' || needs.publish-crates.result == 'skipped')
     outputs:
       tag: ${{ steps.commit.outputs.tag }}
     runs-on: ubuntu-latest
@@ -147,16 +163,16 @@ jobs:
           LATEST_TAG=$(git tag -l 'v*' --sort=-version:refname | head -1)
           echo "{\"version\":\"${LATEST_TAG:-v0.0.0}\"}" > version.json
 
-      - name: Download patched pyproject.toml
+      - name: Download patched Cargo.toml
         uses: actions/download-artifact@v4
         with:
-          name: patched-pyproject
+          name: patched-cargo-toml
           path: .
 
       - name: Stage patched files
         run: |
-          git add pyproject.toml
-          git add uv.lock 2>/dev/null || true
+          git add Cargo.toml Cargo.lock
+          git add crates/*/Cargo.toml 2>/dev/null || true
 
       - name: Install changelog dependencies
         run: |
@@ -203,29 +219,48 @@ jobs:
 
   release-github:
     name: Release to GitHub
-    needs: [changelog, build, publish-changelog, publish-pypi]
+    needs: [changelog, build, publish-changelog, publish-crates]
     if: |
-      always() &&
-      needs.changelog.outputs.skipped != 'true' &&
+      always() && 
+      needs.changelog.outputs.skipped != 'true' && 
       needs.changelog.result == 'success' &&
       (needs.build.result == 'success' || needs.build.result == 'skipped') &&
-      (needs.publish-pypi.result == 'success' || needs.publish-pypi.result == 'skipped') &&
+      (needs.publish-crates.result == 'success' || needs.publish-crates.result == 'skipped') &&
       needs.publish-changelog.result == 'success'
     runs-on: ubuntu-latest
     steps:
+      - name: Download Artifacts
+        if: ${{ inputs.build-binaries }}
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: ${{ inputs.binary-name }}-*
+
+      - name: Prepare Release Files
+        if: ${{ inputs.build-binaries }}
+        run: |
+          mkdir -p release
+          cp artifacts/${{ inputs.binary-name }}-linux-x64/${{ inputs.binary-name }}-linux-x64 release/
+          if [[ "${{ inputs.platforms }}" != "linux" ]]; then
+            cp artifacts/${{ inputs.binary-name }}-windows-x64.exe/${{ inputs.binary-name }}-windows-x64.exe release/
+            cp artifacts/${{ inputs.binary-name }}-macos-x64/${{ inputs.binary-name }}-macos-x64 release/
+            cp artifacts/${{ inputs.binary-name }}-macos-arm64/${{ inputs.binary-name }}-macos-arm64 release/
+          fi
+
       - name: Create Release
         id: release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.publish-changelog.outputs.tag }}
           body: ${{ needs.changelog.outputs.changelog }}
+          files: release/*
 
       - name: Post Release on Discord
         uses: tsickert/discord-webhook@v6.0.0
         with:
           webhook-url: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}
           embed-color: "9498256"
-          embed-title: "${{ inputs.package-name }} ${{ needs.publish-changelog.outputs.tag }}"
+          embed-title: "${{ inputs.binary-name }} ${{ needs.publish-changelog.outputs.tag }}"
           embed-description: ${{ needs.changelog.outputs.changelog }}
           embed-url: ${{ steps.release.outputs.url }}
           embed-timestamp: ${{ github.event.head_commit.timestamp }}

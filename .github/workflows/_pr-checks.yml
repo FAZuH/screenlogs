@@ -1,38 +1,59 @@
-name: Python PR Checks
+name: PR Checks
 
 on:
   workflow_call:
     inputs:
-      python-version:
-        description: 'Python version to use'
+      apt-deps:
+        description: 'apt packages to install'
         required: false
         type: string
-        default: '3.13'
+        default: ''
+      verify-publish:
+        description: 'Run cargo publish --dry-run to validate publishability'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   run:
-    name: Run Python Checks
+    name: Run Rust Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-
-      - name: Set up Python ${{ inputs.python-version }}
-        uses: actions/setup-python@v5
         with:
-          python-version: ${{ inputs.python-version }}
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up Nightly Rust
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rustfmt
+
+      - name: Set up Stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: "ci"
+          add-job-id-key: false
 
       - name: Install dependencies
-        run: uv sync --frozen
+        if: ${{ inputs.apt-deps != '' }}
+        run: sudo apt-get update && sudo apt-get install -y ${{ inputs.apt-deps }}
 
       - name: Check Format
-        run: uv run ruff format --check .
+        run: cargo +nightly fmt --all -- --check
 
-      - name: Lint
-        run: uv run ruff check .
+      - name: Lint with Clippy
+        run: cargo clippy --all-features --all-targets --no-deps -- -D warnings
 
       - name: Run Tests
-        run: uv run pytest
+        run: cargo test --workspace --all-features --no-fail-fast
+
+      - name: Verify Package (dry-run)
+        if: ${{ inputs.verify-publish }}
+        run: cargo publish --dry-run --allow-dirty
