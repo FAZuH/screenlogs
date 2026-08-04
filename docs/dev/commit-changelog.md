@@ -33,6 +33,69 @@ The definition of "user-facing" depends on your project's audience:
 | Developer   | API changes, new features, perf, bug fixes  | Refactors, CI, dev docs, tests     |
 | App user    | UI changes, new features, perf, bug fixes   | Refactors, CI, dev tooling, tests  |
 
+## Writing a public changelog entry
+
+The `changelog:` value becomes the entry **verbatim** in the release notes.
+Write it as a complete, user-facing statement about what shipped.
+
+### Voice and tense
+
+Start with the verb, in the **past tense**:
+
+- `Added ...`, `Fixed ...`, `Improved ...`, `Removed ...`
+
+Keep the tense consistent. Do not mix in the imperative form used in commit
+subjects (`Add ...`, `Fix ...`) — the entry reports what was done, it does not
+instruct the reader.
+
+### Sentence structure
+
+- One line, sentence case, no trailing period.
+- Verb first, then the user-visible outcome.
+- Keep it short — aim for under 120 characters.
+- Inline markdown is allowed: backticks for endpoints, paths, and flags.
+
+```
+feat(api): add user search endpoint
+
+changelog: Added a `/api/users/search` endpoint with pagination
+```
+
+Not:
+
+```
+changelog: search users endpoint /api/users/search pagination added
+```
+
+### Content rules
+
+Describe the **outcome**, not the implementation:
+
+- Say what the user can now do or see.
+- No function names, internal identifiers, or code structure.
+- No commit hashes, PR numbers, or issue references.
+- No jargon unless the audience already uses it.
+
+| Do                                            | Don't                                      |
+|-----------------------------------------------|--------------------------------------------|
+| Added batch processing for large datasets     | Add batch processing (refactored engine.rs)|
+| Fixed null pointer crash in the parser        | fix null crash, closes #42                 |
+| Improved startup time by 40%                  | Perf improvements to startup               |
+
+### Breaking changes
+
+Declare breaking changes with a conventional `BREAKING CHANGE:` footer in the
+commit body. It renders under a "Breaking Changes" section regardless of the
+entry text. Pair it with a `chore!(major)` subject when the version must bump
+major.
+
+```
+feat(config): switch to YAML config files
+
+changelog: Switched configuration to YAML files
+BREAKING CHANGE: The legacy JSON config format is no longer supported
+```
+
 ## Commit message format
 
 Follow [Conventional Commits](https://www.conventionalcommits.org/):
