@@ -111,20 +111,10 @@ impl Default for ScreenshotConfig {
 #[serde(default)]
 pub struct RetentionConfig {
     pub keep_last: u32,
-    pub keep_daily: u32,
-    pub keep_weekly: u32,
-    pub keep_monthly: u32,
-    pub keep_yearly: u32,
 }
 
 impl Default for RetentionConfig {
     fn default() -> Self {
-        Self {
-            keep_last: 180,
-            keep_daily: 0,
-            keep_weekly: 0,
-            keep_monthly: 0,
-            keep_yearly: 0,
-        }
+        Self { keep_last: 180 }
     }
 }
