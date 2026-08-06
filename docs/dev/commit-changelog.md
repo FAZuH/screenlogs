@@ -185,3 +185,36 @@ Both sections are optional and can be used together in the same comment.
 `## Bump` controls the version bump table; `## Override Changelog` replaces
 the generated changelog text. Each overrides its respective auto-detection.
 If neither is present, the system falls back to auto-detection.
+
+## `version-title` — release header title
+
+Optionally give a release a short title that appears next to the version in
+the changelog header:
+
+```
+## 0.1.5: Some features & bug fixes (2026-08-02)
+```
+
+instead of the default:
+
+```
+## 0.1.5 (2026-08-02)
+```
+
+Create `.github/version-title` in the project repo with the title as the
+first non-empty line:
+
+```
+Some features & bug fixes
+```
+
+- **Version not included** — the version is still auto-bumped from commits.
+  The file holds only the title text.
+- **Optional per project** — projects without the file (or with an empty
+  file) keep the plain `## 0.1.5 (2026-08-02)` header.
+- **Applies to the newest release only** — previously released entries are
+  left untouched.
+- The title is picked up automatically by both the PR changelog preview and
+  the release changelog, so commit the file on the branch that will be
+  released.
+- The file is project-local: `sync.sh` never touches it.
