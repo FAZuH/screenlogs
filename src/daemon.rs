@@ -12,19 +12,18 @@ use eyre::OptionExt;
 use eyre::Result;
 use eyre::eyre;
 use regex::Regex;
-use screenshots::Screen;
-use screenshots::image::ImageBuffer;
-use screenshots::image::ImageOutputFormat;
-use screenshots::image::RgbaImage;
-use screenshots::image::imageops;
 use tracing::debug;
 use tracing::error;
 use tracing::info;
 use tracing::instrument;
+use xcap::Monitor;
+use xcap::image::ImageBuffer;
+use xcap::image::ImageFormat;
+use xcap::image::RgbaImage;
+use xcap::image::imageops;
 
 use crate::config::Config;
 use crate::consts::APP_NAME;
-use crate::utils::AnyhowToEyreExt;
 use crate::utils::ErrorIntoLogExt;
 use crate::utils::ErrorLogExt;
 
@@ -146,31 +145,30 @@ impl Daemon {
 
     #[instrument]
     fn take_screenshot() -> Result<RgbaImage> {
-        debug!("getting all screens");
-        let screens = Screen::all()
-            .into_eyre()
-            .wrap_err("failed getting screens")?;
-        debug!("found {} screens", screens.len());
+        debug!("getting all monitors");
+        let monitors = Monitor::all().wrap_err("failed getting monitors")?;
+        debug!("found {} monitors", monitors.len());
 
-        let captures = Self::capture_screens(screens);
+        let captures = Self::capture_screens(monitors);
 
         Ok(Self::combine_captures(captures))
     }
 
     #[instrument(skip_all)]
-    fn capture_screens(screens: Vec<Screen>) -> Vec<RgbaImage> {
+    fn capture_screens(monitors: Vec<Monitor>) -> Vec<RgbaImage> {
         let mut captures = Vec::new();
 
-        for screen in &screens {
-            debug!("capturing screen {}", screen.display_info.id);
-            let capture = match screen.capture() {
+        for monitor in &monitors {
+            let id = monitor.id().unwrap_or_default();
+            debug!("capturing monitor {id}");
+            let capture = match monitor.capture_image() {
                 Ok(c) => c,
                 Err(e) => {
-                    error!("failed capturing screen {}: {e}", screen.display_info.id);
+                    error!("failed capturing monitor {id}: {e}");
                     continue;
                 }
             };
-            debug!("captured screen {}", screen.display_info.id);
+            debug!("captured monitor {id}");
 
             captures.push(capture);
         }
@@ -208,7 +206,7 @@ impl Daemon {
         let mut file = ss.create_file()?;
         let path_s = ss.path_string();
 
-        img.write_to(&mut file, ImageOutputFormat::Png)
+        img.write_to(&mut file, ImageFormat::Png)
             .wrap_err(format!("failed writing image to {path_s}"))?;
 
         info!("saved screenshot to {path_s}");
